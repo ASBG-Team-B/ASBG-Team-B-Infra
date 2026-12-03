@@ -1,0 +1,44 @@
+variable "region" {
+  type    = string
+  default = "ap-northeast-2"
+}
+
+variable "name" {
+  description = "리소스 이름 접두어"
+  type        = string
+  default     = "team2-ticket"
+}
+
+variable "enable_nat_gateway" {
+  description = "NAT는 켜두는 동안 시간당 요금 발생. 테스트 안 할 땐 false로 apply"
+  type        = bool
+  default     = true
+}
+
+variable "app_port" {
+  description = "예매 API 컨테이너 포트 (예매 처리 파트와 합의)"
+  type        = number
+  default     = 8080
+}
+
+variable "waf_rate_limit" {
+  description = "IP당 1분 허용 요청 수"
+  type        = number
+  default     = 300
+}
+
+variable "waf_exempt_k6" {
+  description = "false로 바꾸고 apply하면 k6도 제한 대상 → 차단 테스트"
+  type        = bool
+  default     = true
+}
+
+variable "alb_log_bucket_name" {
+  type    = string
+  default = null
+}
+
+variable "waf_log_destination_arn" {
+  type    = string
+  default = null
+}

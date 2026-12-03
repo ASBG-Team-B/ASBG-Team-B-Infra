@@ -1,0 +1,11 @@
+# cp terraform.tfvars.example terraform.tfvars 후 수정
+
+name               = "team2-ticket"
+enable_nat_gateway = true
+app_port           = 8080
+waf_rate_limit     = 300
+waf_exempt_k6      = true
+
+# 로그 파트와 합칠 때
+# alb_log_bucket_name     = "team2-ticket-log-lake-<계정ID>"
+# waf_log_destination_arn = "arn:aws:firehose:ap-northeast-2:<계정ID>:deliverystream/aws-waf-logs-team2"

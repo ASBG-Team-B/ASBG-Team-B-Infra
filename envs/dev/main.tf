@@ -1,0 +1,82 @@
+############################################
+# 팀 전체 루트: 파트별 모듈을 여기서 하나로 합침
+# 각자 modules/<파트>/ 를 만들고, 아래에 module 블록만 추가하면 됨
+############################################
+
+locals {
+  name = var.name
+}
+
+# ---------- [진입/보안 · 천희정] 네트워크 ----------
+module "network" {
+  source = "../../modules/network"
+
+  name               = local.name
+  vpc_cidr           = "10.0.0.0/16"
+  azs                = ["ap-northeast-2a", "ap-northeast-2c"]
+  enable_nat_gateway = var.enable_nat_gateway
+  single_nat_gateway = true
+}
+
+# ---------- [진입/보안 · 천희정] k6 → Route 53 → WAF → Internal ALB ----------
+module "entry" {
+  source = "../../modules/entry"
+
+  name               = local.name
+  vpc_id             = module.network.vpc_id
+  public_subnet_ids  = module.network.public_subnet_ids
+  private_subnet_ids = module.network.private_subnet_ids
+
+  app_port          = var.app_port
+  health_check_path = "/health"
+  api_path_patterns = ["/api/*"]
+  internal_domain   = "ticket.internal"
+
+  rate_limit      = var.waf_rate_limit
+  rate_window_sec = 60
+  waf_exempt_k6   = var.waf_exempt_k6
+
+  # 로그 파트와 합칠 때 채우기 (null이면 이 모듈이 임시로 만듦)
+  alb_log_bucket_name     = var.alb_log_bucket_name
+  waf_log_destination_arn = var.waf_log_destination_arn
+}
+
+# ---------- [예매 처리] 예시: 진입/보안 출력값을 이렇게 받아서 사용 ----------
+# module "reservation" {
+#   source = "../../modules/reservation"
+#
+#   vpc_id             = module.network.vpc_id
+#   private_subnet_ids = module.network.private_subnet_ids
+#   api_sg_id          = module.entry.ecs_api_sg_id     # ECS 서비스 security_groups
+#   target_group_arn   = module.entry.target_group_arn  # ECS 서비스 load_balancer 블록
+#   listener_arn       = module.entry.listener_arn      # depends_on 용
+#   container_port     = var.app_port                   # ALB 대상 그룹 포트와 같아야 함
+# }
+#
+# (모듈 안 ECS 서비스 예시)
+# resource "aws_ecs_service" "api" {
+#   ...
+#   network_configuration {
+#     subnets         = var.private_subnet_ids
+#     security_groups = [var.api_sg_id]
+#   }
+#   load_balancer {
+#     target_group_arn = var.target_group_arn
+#     container_name   = "api"
+#     container_port   = var.container_port
+#   }
+# }
+
+# ---------- [스케일링] 예시: 요청 수 기반 확장 ----------
+# module "scaling" {
+#   source = "../../modules/scaling"
+#   alb_request_count_resource_label = module.entry.alb_request_count_resource_label
+#   ...
+# }
+
+# ---------- [로그/분석] 예시 ----------
+# module "logging" {
+#   source = "../../modules/logging"
+#   ...
+# }
+# → 만든 뒤 위 entry 모듈의 alb_log_bucket_name / waf_log_destination_arn 에 연결

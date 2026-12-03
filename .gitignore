@@ -1,0 +1,26 @@
+# Terraform 로컬 상태 및 캐시
+.terraform/
+.terraform.lock.hcl
+
+# 상태 파일 (S3 백엔드 쓰기 전 로컬 테스트 시 생성)
+terraform.tfstate
+terraform.tfstate.backup
+*.tfstate
+*.tfstate.*
+
+# 실제 변수값 파일 (계정 ID, ARN 등 민감 정보 포함)
+terraform.tfvars
+
+# 플랜 파일 (바이너리, 계정 정보 포함 가능)
+*.tfplan
+*.plan
+
+# 크래시 로그
+crash.log
+crash.*.log
+
+# 환경변수 오버라이드
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
