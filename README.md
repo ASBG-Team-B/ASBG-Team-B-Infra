@@ -35,6 +35,29 @@ infra/
 
 > 역할표의 "CloudFront + WAF"는 팀 그림(Internal ALB, CloudFront 없음)에 맞춰 **Route 53 Private Hosted Zone + Regional WAF**로 구현함.
 
+## 예매 처리 – 재고 구성 (맹영아)
+
+`modules/reservation/` 중 재고 쪽 파일: `dynamodb.tf`, `elasticache.tf`, `iam_stock.tf`
+
+| 리소스 | 설정 | 이유 |
+|---|---|---|
+| DynamoDB 4개 | `<name>-reservations`, `-ticket-stock`, `-stock-deductions`, `-stock-restore-logs`, 온디맨드 | 커넥션 없는 HTTP API + 요청 단위 과금 → 워커가 늘어도 DB가 병목·고정비가 되지 않음 |
+| GSI | `reservations`: `user_id-updated_at-index`(내 예매 목록), `status-expires_at-index`(만료 대상 찾기, KEYS_ONLY) | 만료 스케줄러가 테이블 전체를 훑지 않음 |
+| ElastiCache | Redis 7.1, `cache.t4g.micro` 1개, 복제본·백업 없음, TLS 끔, **기본 꺼짐**(`enable_redis`) | 판매 판단은 DynamoDB가 하므로 캐시가 비어도 예매는 계속됨. 켜 둔 시간만큼 과금이라 테스트 날만 켬 |
+| Redis 보안 그룹 | 6379는 `redis_client_sg_ids`(ECS 태스크 SG)에서만 | 정해진 경로로만 통신 |
+| Redis 내부 주소 | `redis.ticket.internal` (Private Hosted Zone CNAME) | ElastiCache를 다시 만들어도 `REDIS_HOST`가 그대로 |
+| IAM 정책 | `<name>-stock-dynamodb`: GetItem·PutItem·UpdateItem·ConditionCheckItem·Query (4개 테이블과 인덱스만) | 최소 권한. 테이블 생성·삭제·Scan 없음 |
+| DynamoDB 엔드포인트 | (network 모듈의 Gateway 엔드포인트 사용) | ECS → DynamoDB가 NAT를 거치지 않음 |
+
+ECS 태스크 정의에는 `stock_container_environment` 출력값을 `environment`에 그대로 넣으면 됩니다.
+
+| 환경 변수 | 값 |
+|---|---|
+| `TICKETING_STORAGE` | `dynamodb` (API·워커 모든 태스크 같은 값) |
+| `TICKETING_TABLES_RESERVATIONS` · `_TICKETSTOCK` · `_STOCKDEDUCTIONS` · `_STOCKRESTORELOGS` | 위 테이블 이름 (스프링 규칙상 `-` 없이 붙여 씀) |
+| `REDIS_HOST` / `REDIS_PORT` | `redis.ticket.internal` / `6379` (`enable_redis = true`일 때만) |
+| `DYNAMODB_ENDPOINT` | 넣지 않음 (비어 있으면 실제 AWS + 태스크 역할로 접속) |
+
 ## 실행 순서
 
 ```bash
@@ -57,6 +80,9 @@ terraform output         # 팀에 공유할 값
 | 스케일링 | `alb_request_count_resource_label` | `ALBRequestCountPerTarget` 의 `resource_label` |
 | 전체 | `api_url` = `http://api.ticket.internal` | k6, 내부 테스트 |
 | 로그/분석 | 로그 버킷 이름, Firehose ARN을 **받아서** `alb_log_bucket_name`, `waf_log_destination_arn`에 입력 | |
+| 예매 처리(ECS) | `stock_container_environment` | API·워커 컨테이너 정의 `environment` |
+| 예매 처리(ECS) | `stock_dynamodb_policy_arn` | ECS **태스크 역할**에 붙이는 DynamoDB 권한 |
+| 전체 | `dynamodb_table_names`, `redis_host` | 확인·디버깅용 |
 
 ## 다른 파트와 합치는 방법
 
@@ -93,3 +119,6 @@ k6 스크립트는 `scp` 대신 SSM 세션에서 `cat > load.js` 로 붙여넣�
 
 - NAT Gateway, ALB, k6 EC2, EIP는 켜져 있는 동안 계속 과금
 - 테스트 끝나면 `terraform destroy`, 또는 최소 `enable_nat_gateway = false`
+- ElastiCache도 켜 둔 시간만큼 과금 → 테스트 끝나면 `enable_redis = false`로 apply (DynamoDB 온디맨드는 켜 두기만 하면 거의 0원)
+  - Redis를 끄기 전에 ECS 태스크 정의에서 `REDIS_HOST`·`REDIS_PORT`를 빼고 재배포 (그대로 두면 없는 주소를 계속 찾음. 판매 판단은 DynamoDB라 예매는 계속되지만 캐시 조회가 실패함)
+- `terraform destroy`는 DynamoDB 테이블과 그 안의 예매·재고 데이터까지 지움 (다시 만들어도 데이터는 복구 안 됨). 남겨야 할 데이터가 생기면 `envs/dev/main.tf`의 `module "reservation"`에 `dynamodb_deletion_protection = true`를 넣고 apply

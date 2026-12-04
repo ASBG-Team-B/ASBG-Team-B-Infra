@@ -33,6 +33,12 @@ variable "waf_exempt_k6" {
   default     = true
 }
 
+variable "enable_redis" {
+  description = "ElastiCache는 켜 둔 시간만큼 과금. 부하 테스트하는 날만 true로 apply"
+  type        = bool
+  default     = false
+}
+
 variable "alb_log_bucket_name" {
   type    = string
   default = null
