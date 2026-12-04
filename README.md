@@ -120,3 +120,5 @@ k6 스크립트는 `scp` 대신 SSM 세션에서 `cat > load.js` 로 붙여넣�
 - NAT Gateway, ALB, k6 EC2, EIP는 켜져 있는 동안 계속 과금
 - 테스트 끝나면 `terraform destroy`, 또는 최소 `enable_nat_gateway = false`
 - ElastiCache도 켜 둔 시간만큼 과금 → 테스트 끝나면 `enable_redis = false`로 apply (DynamoDB 온디맨드는 켜 두기만 하면 거의 0원)
+  - Redis를 끄기 전에 ECS 태스크 정의에서 `REDIS_HOST`·`REDIS_PORT`를 빼고 재배포 (그대로 두면 없는 주소를 계속 찾음. 판매 판단은 DynamoDB라 예매는 계속되지만 캐시 조회가 실패함)
+- `terraform destroy`는 DynamoDB 테이블과 그 안의 예매·재고 데이터까지 지움 (다시 만들어도 데이터는 복구 안 됨). 남겨야 할 데이터가 생기면 `envs/dev/main.tf`의 `module "reservation"`에 `dynamodb_deletion_protection = true`를 넣고 apply
