@@ -43,3 +43,24 @@ output "k6_eip" {
 output "private_zone_id" {
   value = module.entry.private_zone_id
 }
+
+# ---------- 예매 처리 · 재고 (맹영아) ----------
+
+output "dynamodb_table_names" {
+  value = module.reservation.dynamodb_table_names
+}
+
+output "stock_dynamodb_policy_arn" {
+  description = "ECS 태스크 역할에 붙일 DynamoDB 권한 정책"
+  value       = module.reservation.stock_dynamodb_policy_arn
+}
+
+output "redis_host" {
+  description = "앱 REDIS_HOST (enable_redis = false면 null)"
+  value       = module.reservation.redis_host
+}
+
+output "stock_container_environment" {
+  description = "ECS 컨테이너 정의 environment에 넣을 재고 쪽 환경 변수"
+  value       = module.reservation.stock_container_environment
+}

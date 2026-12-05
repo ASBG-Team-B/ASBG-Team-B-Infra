@@ -41,6 +41,21 @@ module "entry" {
   waf_log_destination_arn = var.waf_log_destination_arn
 }
 
+# ---------- [예매 처리 · 맹영아·이수아·김가은] ----------
+# 지금은 재고(DynamoDB 테이블·ElastiCache·권한 정책)만 들어 있음. ECS·SQS·이벤트 입력값은 아래 예시처럼 이어서 추가
+module "reservation" {
+  source = "../../modules/reservation"
+
+  name               = local.name
+  vpc_id             = module.network.vpc_id
+  private_subnet_ids = module.network.private_subnet_ids
+
+  # Redis(6379)에 접근할 ECS 태스크 보안 그룹 (워커용 보안 그룹이 따로 생기면 여기에 추가)
+  redis_client_sg_ids = [module.entry.ecs_api_sg_id]
+  enable_redis        = var.enable_redis
+  private_zone_id     = module.entry.private_zone_id
+}
+
 # ---------- [예매 처리] 예시: 진입/보안 출력값을 이렇게 받아서 사용 ----------
 # module "reservation" {
 #   source = "../../modules/reservation"
