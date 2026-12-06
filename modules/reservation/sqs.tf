@@ -33,7 +33,7 @@ variable "sqs_dlq_retention_seconds" {
 variable "sqs_max_receive_count" {
   description = "이 횟수만큼 처리에 실패하면 DLQ로 이동"
   type        = number
-  default     = 5
+  default     = 3
 }
 
 # 예매 요청 큐 전용 DLQ
