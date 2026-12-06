@@ -134,6 +134,8 @@ locals {
     { name = "TICKETING_SQS_RESERVATION_DLQ_URL", value = aws_sqs_queue.reservation_dlq.url },
     { name = "TICKETING_METRICS_SERVICE", value = "worker" },
     { name = "TICKETING_EXPIRY_ENABLED", value = "true" },
+    { name = "TICKETING_WORKER_ENABLED", value = "true" },
+    { name = "TICKETING_SQS_DLQ_CONSUMER_ENABLED", value = "false" },
   ])
 }
 
@@ -206,7 +208,7 @@ resource "aws_ecs_service" "api" {
   task_definition                   = aws_ecs_task_definition.api.arn
   desired_count                     = var.api_desired_count
   launch_type                       = "FARGATE"
-  health_check_grace_period_seconds = 60
+  health_check_grace_period_seconds = 150
   tags                              = var.tags
 
   network_configuration {

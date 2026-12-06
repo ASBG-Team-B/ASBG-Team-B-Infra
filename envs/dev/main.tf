@@ -44,7 +44,8 @@ module "entry" {
 # ---------- [예매 처리 · 맹영아·이수아·김가은] ----------
 # 지금은 재고(DynamoDB 테이블·ElastiCache·권한 정책)만 들어 있음. ECS·SQS·이벤트 입력값은 아래 예시처럼 이어서 추가
 module "reservation" {
-  source = "../../modules/reservation"
+  source     = "../../modules/reservation"
+  depends_on = [module.entry]
 
   name               = local.name
   vpc_id             = module.network.vpc_id
