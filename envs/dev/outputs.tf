@@ -64,3 +64,33 @@ output "stock_container_environment" {
   description = "ECS 컨테이너 정의 environment에 넣을 재고 쪽 환경 변수"
   value       = module.reservation.stock_container_environment
 }
+
+output "sqs_queue_url" {
+  description = "Reservation SQS main queue URL"
+  value       = module.reservation.sqs_queue_url
+}
+
+output "sqs_queue_arn" {
+  description = "Reservation SQS main queue ARN"
+  value       = module.reservation.sqs_queue_arn
+}
+
+output "sqs_dlq_url" {
+  description = "Reservation SQS dead-letter queue URL"
+  value       = module.reservation.sqs_dlq_url
+}
+
+output "sqs_dlq_arn" {
+  description = "Reservation SQS dead-letter queue ARN"
+  value       = module.reservation.sqs_dlq_arn
+}
+
+output "sqs_api_policy_arn" {
+  description = "IAM policy ARN for API task SQS send access"
+  value       = module.reservation.sqs_api_policy_arn
+}
+
+output "sqs_worker_policy_arn" {
+  description = "IAM policy ARN for worker task SQS consume/DLQ access"
+  value       = module.reservation.sqs_worker_policy_arn
+}
