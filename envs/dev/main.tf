@@ -54,6 +54,11 @@ module "reservation" {
   redis_client_sg_ids = [module.entry.ecs_api_sg_id]
   enable_redis        = var.enable_redis
   private_zone_id     = module.entry.private_zone_id
+
+  container_image  = var.container_image
+  api_sg_id        = module.entry.ecs_api_sg_id
+  target_group_arn = module.entry.target_group_arn
+  app_port         = var.app_port
 }
 
 # ---------- [예매 처리] 예시: 진입/보안 출력값을 이렇게 받아서 사용 ----------

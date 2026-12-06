@@ -48,3 +48,9 @@ variable "waf_log_destination_arn" {
   type    = string
   default = null
 }
+
+
+variable "container_image" {
+  description = "ECR image URI for API and worker containers"
+  type        = string
+}
