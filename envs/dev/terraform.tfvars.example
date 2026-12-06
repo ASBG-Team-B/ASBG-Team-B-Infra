@@ -6,6 +6,9 @@ app_port           = 8080
 waf_rate_limit     = 300
 waf_exempt_k6      = true
 
+# 예매 처리: ElastiCache(Redis)는 켜 둔 시간만큼 과금 → 부하 테스트하는 날만 true
+enable_redis = false
+
 # 로그 파트와 합칠 때
 # alb_log_bucket_name     = "team2-ticket-log-lake-<계정ID>"
 # waf_log_destination_arn = "arn:aws:firehose:ap-northeast-2:<계정ID>:deliverystream/aws-waf-logs-team2"
