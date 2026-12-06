@@ -16,7 +16,7 @@ data "aws_iam_policy_document" "sqs_api" {
 
 data "aws_iam_policy_document" "sqs_worker" {
   statement {
-    sid    = "ConsumeReservationQueues"
+    sid    = "ConsumeReservationQueue"
     effect = "Allow"
     actions = [
       "sqs:ReceiveMessage",
@@ -24,10 +24,15 @@ data "aws_iam_policy_document" "sqs_worker" {
       "sqs:ChangeMessageVisibility",
       "sqs:GetQueueAttributes",
     ]
-    resources = [
-      aws_sqs_queue.reservation.arn,
-      aws_sqs_queue.reservation_dlq.arn,
-    ]
+    resources = [aws_sqs_queue.reservation.arn]
+  }
+
+  # DLQ는 적재(수신 후 삭제)만 필요. 소비는 ticketing.sqs.dlq-consumer-enabled 로 켬
+  statement {
+    sid       = "ConsumeReservationDlq"
+    effect    = "Allow"
+    actions   = ["sqs:ReceiveMessage", "sqs:DeleteMessage"]
+    resources = [aws_sqs_queue.reservation_dlq.arn]
   }
 }
 
