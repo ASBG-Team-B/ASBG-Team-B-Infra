@@ -51,7 +51,7 @@ module "reservation" {
   vpc_id             = module.network.vpc_id
   private_subnet_ids = module.network.private_subnet_ids
 
-  # Redis(6379)에 접근할 ECS 태스크 보안 그룹 (워커용 보안 그룹이 따로 생기면 여기에 추가)
+  # Redis(6379)에 접근할 API 태스크 보안 그룹 (워커는 ecs.tf의 redis_from_worker 규칙으로 허용)
   redis_client_sg_ids = [module.entry.ecs_api_sg_id]
   enable_redis        = var.enable_redis
   private_zone_id     = module.entry.private_zone_id
