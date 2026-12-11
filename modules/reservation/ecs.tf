@@ -105,7 +105,7 @@ locals {
   stock_container_env = concat(
     [
       { name = "TICKETING_STORAGE", value = "dynamodb" },
-      { name = "TICKETING_AWS_REGION", value = data.aws_region.current.region },
+      { name = "TICKETING_AWS_REGION", value = data.aws_region.current.name },
       { name = "TICKETING_TABLES_RESERVATIONS", value = local.table_names.reservations },
       { name = "TICKETING_TABLES_TICKETSTOCK", value = local.table_names.ticket_stock },
       { name = "TICKETING_TABLES_STOCKDEDUCTIONS", value = local.table_names.stock_deductions },
