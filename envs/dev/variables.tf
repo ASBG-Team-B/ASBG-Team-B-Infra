@@ -54,3 +54,23 @@ variable "container_image" {
   description = "ECR image URI for API and worker containers"
   type        = string
 }
+
+variable "api_cpu" {
+  type    = string
+  default = "512"
+}
+
+variable "api_memory" {
+  type    = string
+  default = "1024"
+}
+
+variable "api_desired_count" {
+  type    = number
+  default = 1
+}
+
+variable "worker_desired_count" {
+  type    = number
+  default = 1
+}

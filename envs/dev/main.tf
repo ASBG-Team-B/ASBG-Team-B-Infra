@@ -56,10 +56,14 @@ module "reservation" {
   enable_redis        = var.enable_redis
   private_zone_id     = module.entry.private_zone_id
 
-  container_image  = var.container_image
-  api_sg_id        = module.entry.ecs_api_sg_id
-  target_group_arn = module.entry.target_group_arn
-  app_port         = var.app_port
+  container_image      = var.container_image
+  api_cpu              = var.api_cpu
+  api_memory           = var.api_memory
+  api_desired_count    = var.api_desired_count
+  worker_desired_count = var.worker_desired_count
+  api_sg_id            = module.entry.ecs_api_sg_id
+  target_group_arn     = module.entry.target_group_arn
+  app_port             = var.app_port
 }
 
 # ---------- [예매 처리] 예시: 진입/보안 출력값을 이렇게 받아서 사용 ----------
