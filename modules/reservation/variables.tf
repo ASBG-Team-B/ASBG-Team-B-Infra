@@ -84,3 +84,56 @@ variable "redis_record_name" {
   type        = string
   default     = "redis"
 }
+
+
+# ---------- ECS (API / worker) ----------
+
+variable "container_image" {
+  description = "Container image URI shared by API and worker"
+  type        = string
+}
+
+variable "app_port" {
+  description = "Container port (same value as entry module app_port)"
+  type        = number
+}
+
+variable "api_sg_id" {
+  description = "API ECS service security group (module.entry.ecs_api_sg_id)"
+  type        = string
+}
+
+variable "target_group_arn" {
+  description = "ALB target group ARN (module.entry.target_group_arn)"
+  type        = string
+}
+
+variable "api_cpu" {
+  type    = string
+  default = "1024"
+}
+
+variable "api_memory" {
+  type    = string
+  default = "2048"
+}
+
+variable "worker_cpu" {
+  type    = string
+  default = "512"
+}
+
+variable "worker_memory" {
+  type    = string
+  default = "1024"
+}
+
+variable "api_desired_count" {
+  type    = number
+  default = 1
+}
+
+variable "worker_desired_count" {
+  type    = number
+  default = 1
+}

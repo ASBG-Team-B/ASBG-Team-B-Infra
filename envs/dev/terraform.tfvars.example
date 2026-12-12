@@ -12,3 +12,6 @@ enable_redis = false
 # 로그 파트와 합칠 때
 # alb_log_bucket_name     = "team2-ticket-log-lake-<계정ID>"
 # waf_log_destination_arn = "arn:aws:firehose:ap-northeast-2:<계정ID>:deliverystream/aws-waf-logs-team2"
+
+# ECR 이미지 주소 (BE SQS 연동 PR 머지 후 빌드한 고정 태그를 쓰세요)
+container_image = "<계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/<repo>:<tag>"
