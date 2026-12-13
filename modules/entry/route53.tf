@@ -1,13 +1,17 @@
 ############################################
-# Route 53 Public Hosted Zone: 인터넷에서 조회되는 외부 도메인
-# api.<internal_domain> → ALB (ALB를 다시 만들어도 k6 스크립트는 그대로)
+# Route 53 Private Hosted Zone: VPC 안에서만 조회되는 내부 도메인
+# api.<internal_domain> → Internal ALB (ALB를 다시 만들어도 k6 스크립트는 그대로)
 ############################################
 
 resource "aws_route53_zone" "internal" {
   name    = var.internal_domain
-  comment = "${var.name} zone"
+  comment = "${var.name} internal zone"
 
-  tags = merge(var.tags, { Name = "${var.name}-hz" })
+  vpc {
+    vpc_id = var.vpc_id
+  }
+
+  tags = merge(var.tags, { Name = "${var.name}-phz" })
 }
 
 resource "aws_route53_record" "api" {

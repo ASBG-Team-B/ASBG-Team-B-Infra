@@ -36,7 +36,7 @@ variable "api_path_patterns" {
 }
 
 variable "internal_domain" {
-  description = "Public Hosted Zone 도메인"
+  description = "Private Hosted Zone 도메인"
   type        = string
   default     = "ticket.internal"
 }
