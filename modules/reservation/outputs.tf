@@ -41,26 +41,6 @@ output "redis_port" {
 }
 
 output "stock_container_environment" {
-  description = "ECS 컨테이너 정의 environment에 그대로 넣을 재고 쪽 환경 변수 (API·워커 공통)"
-  value = concat(
-    [
-      { name = "TICKETING_STORAGE", value = "dynamodb" },
-      { name = "TICKETING_TABLES_RESERVATIONS", value = local.table_names.reservations },
-      # 스프링은 환경 변수를 속성에 맞출 때 '-'를 빼고 비교함: ticketing.tables.ticket-stock ← TICKETING_TABLES_TICKETSTOCK
-      { name = "TICKETING_TABLES_TICKETSTOCK", value = local.table_names.ticket_stock },
-      { name = "TICKETING_TABLES_STOCKDEDUCTIONS", value = local.table_names.stock_deductions },
-      { name = "TICKETING_TABLES_STOCKRESTORELOGS", value = local.table_names.stock_restore_logs },
-    ],
-    var.enable_redis ? [
-      {
-        name = "REDIS_HOST"
-        value = (
-          var.create_redis_dns_record
-          ? "${var.redis_record_name}.${var.internal_domain}"
-          : aws_elasticache_cluster.redis[0].cache_nodes[0].address
-        )
-      },
-      { name = "REDIS_PORT", value = tostring(local.redis_port) },
-    ] : []
-  )
+  description = "Stock-related env vars for ECS container definitions (API and worker common)"
+  value       = local.stock_container_env
 }

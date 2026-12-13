@@ -44,16 +44,26 @@ module "entry" {
 # ---------- [예매 처리 · 맹영아·이수아·김가은] ----------
 # 지금은 재고(DynamoDB 테이블·ElastiCache·권한 정책)만 들어 있음. ECS·SQS·이벤트 입력값은 아래 예시처럼 이어서 추가
 module "reservation" {
-  source = "../../modules/reservation"
+  source     = "../../modules/reservation"
+  depends_on = [module.entry]
 
   name               = local.name
   vpc_id             = module.network.vpc_id
   private_subnet_ids = module.network.private_subnet_ids
 
-  # Redis(6379)에 접근할 ECS 태스크 보안 그룹 (워커용 보안 그룹이 따로 생기면 여기에 추가)
+  # Redis(6379)에 접근할 API 태스크 보안 그룹 (워커는 ecs.tf의 redis_from_worker 규칙으로 허용)
   redis_client_sg_ids = [module.entry.ecs_api_sg_id]
   enable_redis        = var.enable_redis
   private_zone_id     = module.entry.private_zone_id
+
+  container_image      = var.container_image
+  api_cpu              = var.api_cpu
+  api_memory           = var.api_memory
+  api_desired_count    = var.api_desired_count
+  worker_desired_count = var.worker_desired_count
+  api_sg_id            = module.entry.ecs_api_sg_id
+  target_group_arn     = module.entry.target_group_arn
+  app_port             = var.app_port
 }
 
 # ---------- [예매 처리] 예시: 진입/보안 출력값을 이렇게 받아서 사용 ----------
