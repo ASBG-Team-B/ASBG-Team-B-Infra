@@ -13,7 +13,7 @@ locals {
 
 resource "aws_wafv2_ip_set" "exempt" {
   name               = "${var.name}-waf-exempt"
-  description        = "Rate limit exemption (k6 private IP)"
+  description        = "Rate limit exemption - k6 private IP"
   scope              = "REGIONAL"
   ip_address_version = "IPV4"
   addresses          = local.waf_exempt_cidrs

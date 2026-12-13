@@ -64,7 +64,7 @@ resource "aws_instance" "k6" {
 
   # 다시 만들면 사설 IP가 바뀌어 WAF 예외도 바뀜 → user_data 변경으로 교체되지 않게
   lifecycle {
-    ignore_changes = [ami, user_data]
+    ignore_changes = [ami, user_data, associate_public_ip_address]
   }
 
   tags = merge(var.tags, { Name = "${var.name}-k6" })
