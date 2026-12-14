@@ -3,12 +3,18 @@ from statistics import median
 
 
 def recommend_tasks(past_peaks, scenario_rps=None):
-    if len(past_peaks) >= 3:
+    """Use at least three historical peaks, falling back to a positive scenario RPS."""
+    history_count = len(past_peaks)
+    if history_count >= 3:
         forecast_rps = median(past_peaks)
         source = "history"
     elif scenario_rps is not None and scenario_rps > 0:
         forecast_rps = scenario_rps
         source = "scenario"
+    elif scenario_rps is not None:
+        return {"decision": "skip", "reason": "invalid_scenario_rps"}
+    elif history_count > 0:
+        return {"decision": "skip", "reason": "insufficient_history"}
     else:
         return {"decision": "skip", "reason": "missing_traffic_input"}
 
