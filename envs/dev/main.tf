@@ -105,3 +105,9 @@ module "reservation" {
 #   ...
 # }
 # → 만든 뒤 위 entry 모듈의 alb_log_bucket_name / waf_log_destination_arn 에 연결
+
+# ---------- [AI] 트래픽 예측 Lambda ----------
+module "ai" {
+  source = "../../modules/ai"
+  name   = local.name
+}
