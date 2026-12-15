@@ -109,5 +109,7 @@ module "reservation" {
 # ---------- [AI] 트래픽 예측 Lambda ----------
 module "ai" {
   source = "../../modules/ai"
-  name   = local.name
+
+  name              = local.name
+  forecast_schedule = var.forecast_schedule
 }
