@@ -74,3 +74,15 @@ variable "worker_desired_count" {
   type    = number
   default = 1
 }
+
+variable "forecast_schedule" {
+  description = "Optional one-time forecast invocation in Asia/Seoul."
+  type = object({
+    invoke_at    = string
+    event_id     = string
+    opens_at     = optional(string)
+    past_peaks   = optional(list(number), [])
+    scenario_rps = optional(number)
+  })
+  default = null
+}
