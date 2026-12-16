@@ -1,0 +1,81 @@
+{
+  "source": "2026-12-13 서울 부하 테스트 보고서 · 2,000장 샤드 비교",
+  "test_conditions": {
+    "리전": "서울(ap-northeast-2)",
+    "초기 재고": "회차당 2,000장",
+    "목표 유입": "초당 예매 시나리오 200건",
+    "부하 시간": "60초",
+    "k6 동시 실행 사용자": "200 VU, 최대 400 VU",
+    "결과 조회": "최대 15초(POLL=true)",
+    "태스크": "API 1개, 워커 3개",
+    "오토스케일링": "꺼짐",
+    "Redis": "꺼짐",
+    "실행 횟수": "조건당 1회"
+  },
+  "metrics": [
+    {"key": "sold", "label": "판매량", "unit": "장"},
+    {"key": "oversold", "label": "초과 판매", "unit": "건"},
+    {"key": "accepted_requests", "label": "예매 접수", "unit": "건"},
+    {"key": "http_requests", "label": "HTTP 요청(결과 조회 포함)", "unit": "건"},
+    {"key": "k6_dropped_iterations", "label": "k6 미전송", "unit": "건"},
+    {"key": "api_p50_ms", "label": "API 응답 중앙값", "unit": "ms"},
+    {"key": "api_p95_ms", "label": "API 응답 p95", "unit": "ms"},
+    {"key": "accept_to_result_p50_s", "label": "접수→결과 중앙값", "unit": "초"},
+    {"key": "accept_to_result_p95_s", "label": "접수→결과 p95", "unit": "초"},
+    {"key": "no_result_within_15s", "label": "15초 안에 결과 없음", "unit": "건"},
+    {"key": "reservation_accept_errors", "label": "예매 접수 오류", "unit": "건"}
+  ],
+  "runs": [
+    {
+      "run_id": "seoul-2026-12-13-2000-shard1",
+      "label": "샤드 1",
+      "values": {
+        "sold": 2000,
+        "oversold": 0,
+        "accepted_requests": 3581,
+        "http_requests": 21437,
+        "k6_dropped_iterations": 8420,
+        "api_p50_ms": 162,
+        "api_p95_ms": 3640,
+        "accept_to_result_p50_s": 6.01,
+        "accept_to_result_p95_s": 15.6,
+        "no_result_within_15s": 1,
+        "reservation_accept_errors": 0
+      }
+    },
+    {
+      "run_id": "seoul-2026-12-13-2000-shard4",
+      "label": "샤드 4",
+      "values": {
+        "sold": 2000,
+        "oversold": 0,
+        "accepted_requests": 3385,
+        "http_requests": 40264,
+        "k6_dropped_iterations": 8616,
+        "api_p50_ms": 78,
+        "api_p95_ms": 1240,
+        "accept_to_result_p50_s": 4.25,
+        "accept_to_result_p95_s": 16.2,
+        "no_result_within_15s": 443,
+        "reservation_accept_errors": 0
+      }
+    },
+    {
+      "run_id": "seoul-2026-12-13-2000-shard8",
+      "label": "샤드 8",
+      "values": {
+        "sold": 2000,
+        "oversold": 0,
+        "accepted_requests": 3341,
+        "http_requests": 50095,
+        "k6_dropped_iterations": 8660,
+        "api_p50_ms": 9,
+        "api_p95_ms": 187,
+        "accept_to_result_p50_s": 2.72,
+        "accept_to_result_p95_s": 11.4,
+        "no_result_within_15s": 1090,
+        "reservation_accept_errors": 0
+      }
+    }
+  ]
+}
