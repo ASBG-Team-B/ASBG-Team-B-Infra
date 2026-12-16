@@ -1,5 +1,7 @@
+############################################
 # WAF 로그 Firehose: WAF → S3 (JSON gzip)
-# - 스트림 이름은 반드시 aws-waf-logs- 로 시작해야 WAF 가 붙음
+#  ⚠️ 스트림 이름은 반드시 aws-waf-logs- 로 시작해야 WAF 가 붙음
+############################################
 
 data "aws_iam_policy_document" "firehose_waf_assume" {
   statement {
@@ -46,7 +48,7 @@ resource "aws_kinesis_firehose_delivery_stream" "waf" {
     role_arn            = aws_iam_role.firehose_waf.arn
     bucket_arn          = aws_s3_bucket.lake.arn
     prefix              = "waf/dt=!{timestamp:yyyy-MM-dd}/"
-    error_output_prefix = "waf-errors/dt=!{timestamp:yyyy-MM-dd}/"
+    error_output_prefix = "waf-errors/result=!{firehose:error-output-type}/dt=!{timestamp:yyyy-MM-dd}/"
     buffering_size      = 5
     buffering_interval  = var.firehose_buffer_interval
     compression_format  = "GZIP"

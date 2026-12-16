@@ -1,8 +1,13 @@
+############################################
 # 다른 파트와 공유할 출력값
+############################################
 
 output "log_bucket_name" {
   description = "로그 레이크 S3 버킷 이름 → 진입/보안(entry) 모듈의 alb_log_bucket_name 에 입력"
   value       = aws_s3_bucket.lake.bucket
+  # 버킷 정책(ELB 쓰기 허용)이 생긴 뒤에 이 값을 쓰도록 강제.
+  # 안 그러면 entry 의 ALB(액세스 로그 켜짐)가 정책보다 먼저 생성돼 첫 apply 가 Access Denied 로 실패할 수 있음.
+  depends_on = [aws_s3_bucket_policy.lake]
 }
 
 output "log_bucket_arn" {
