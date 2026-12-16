@@ -7,6 +7,7 @@
     "부하 시간": "60초",
     "k6 동시 실행 사용자": "200 VU, 최대 400 VU",
     "결과 조회": "최대 15초(POLL=true)",
+    "결과 지연 집계 대상": "HTTP 202 접수 후 상태 조회에서 PENDING이 아닌 결과를 확인한 예매. 확정·매진·기타 실패 포함. 조회 종료까지 결과 미확인 건은 별도 집계.",
     "태스크": "API 1개, 워커 3개",
     "오토스케일링": "꺼짐",
     "Redis": "꺼짐",
@@ -20,8 +21,8 @@
     {"key": "k6_dropped_iterations", "label": "k6 미전송", "unit": "건"},
     {"key": "api_p50_ms", "label": "API 응답 중앙값", "unit": "ms"},
     {"key": "api_p95_ms", "label": "API 응답 p95", "unit": "ms"},
-    {"key": "accept_to_result_p50_s", "label": "접수→결과 중앙값", "unit": "초"},
-    {"key": "accept_to_result_p95_s", "label": "접수→결과 p95", "unit": "초"},
+    {"key": "accept_to_result_p50_s", "label": "접수→결과 중앙값 (결과 확인 건)", "unit": "초"},
+    {"key": "accept_to_result_p95_s", "label": "접수→결과 p95 (결과 확인 건)", "unit": "초"},
     {"key": "no_result_within_15s", "label": "15초 안에 결과 없음", "unit": "건"},
     {"key": "reservation_accept_errors", "label": "예매 접수 오류", "unit": "건"}
   ],
