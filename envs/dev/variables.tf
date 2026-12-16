@@ -86,3 +86,9 @@ variable "forecast_schedule" {
   })
   default = null
 }
+
+variable "enable_api_latency_anomaly" {
+  description = "Enable the API p95 latency anomaly alarm."
+  type        = bool
+  default     = false
+}

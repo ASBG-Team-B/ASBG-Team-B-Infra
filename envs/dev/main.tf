@@ -112,4 +112,9 @@ module "ai" {
 
   name              = local.name
   forecast_schedule = var.forecast_schedule
+
+  api_latency_anomaly = var.enable_api_latency_anomaly ? {
+    alb_arn_suffix          = module.entry.alb_arn_suffix
+    target_group_arn_suffix = module.entry.target_group_arn_suffix
+  } : null
 }

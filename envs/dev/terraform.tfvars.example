@@ -25,3 +25,6 @@ container_image = "<계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/<repo>:<tag>"
 #   opens_at     = "2030-01-15T20:00:00+09:00"
 #   scenario_rps = 150
 # }
+
+# API p95 이상 탐지 검증 시 활성화
+# enable_api_latency_anomaly = true
