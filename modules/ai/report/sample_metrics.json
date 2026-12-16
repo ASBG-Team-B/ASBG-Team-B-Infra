@@ -1,0 +1,70 @@
+{
+  "source": "12/13 시드니 샤드 1·4·8 본 테스트",
+  "test_conditions": {
+    "리전": "시드니(ap-southeast-2)",
+    "초기 재고": "2,000장",
+    "목표 유입": "200 RPS",
+    "부하 시간": "60초",
+    "태스크": "API 1개, 워커 3개",
+    "오토스케일링": "꺼짐",
+    "Redis": "켜짐"
+  },
+  "metrics": [
+    {"key": "sold", "label": "판매량", "unit": "장"},
+    {"key": "remaining_stock", "label": "남은 재고", "unit": "장"},
+    {"key": "oversold", "label": "초과 판매", "unit": "건"},
+    {"key": "confirm_conflicts", "label": "확정 시 충돌", "unit": "건"},
+    {"key": "confirmed_p95_ms", "label": "확정 처리 p95", "unit": "ms"},
+    {"key": "sold_out_p95_ms", "label": "매진 처리 p95", "unit": "ms"},
+    {"key": "sold_out_shard_fallbacks", "label": "매진 판정 중 다른 샤드로 넘어간 횟수", "unit": "회"},
+    {"key": "no_result_within_15s", "label": "15초 안에 결과 없음", "unit": "건"},
+    {"key": "k6_dropped_iterations", "label": "k6 미전송", "unit": "건"}
+  ],
+  "runs": [
+    {
+      "run_id": "r-main-shard1",
+      "label": "샤드 1",
+      "values": {
+        "sold": 2000,
+        "remaining_stock": 0,
+        "oversold": 0,
+        "confirm_conflicts": 782,
+        "confirmed_p95_ms": 72,
+        "sold_out_p95_ms": 99,
+        "sold_out_shard_fallbacks": 392,
+        "no_result_within_15s": 2,
+        "k6_dropped_iterations": 2193
+      }
+    },
+    {
+      "run_id": "r-main-shard4",
+      "label": "샤드 4",
+      "values": {
+        "sold": 2000,
+        "remaining_stock": 0,
+        "oversold": 0,
+        "confirm_conflicts": 197,
+        "confirmed_p95_ms": 42,
+        "sold_out_p95_ms": 147,
+        "sold_out_shard_fallbacks": 1524,
+        "no_result_within_15s": 0,
+        "k6_dropped_iterations": 1370
+      }
+    },
+    {
+      "run_id": "r-main-shard8",
+      "label": "샤드 8",
+      "values": {
+        "sold": 2000,
+        "remaining_stock": 0,
+        "oversold": 0,
+        "confirm_conflicts": 119,
+        "confirmed_p95_ms": 38,
+        "sold_out_p95_ms": 261,
+        "sold_out_shard_fallbacks": 3120,
+        "no_result_within_15s": 195,
+        "k6_dropped_iterations": 1042
+      }
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "source": "2026-12-13 서울 부하 테스트 보고서 · 15,000장 테스트",
+  "test_conditions": {
+    "리전": "서울(ap-northeast-2)",
+    "티켓 ID": "KSPO-15000-1409",
+    "초기 재고": "15,000장",
+    "샤드 수": "8개",
+    "목표 유입": "초당 예매 시나리오 400건",
+    "부하 시간": "60초",
+    "k6 동시 실행 사용자": "300 VU, 최대 600 VU",
+    "결과 조회": "접수만 수행(POLL=false)",
+    "태스크": "API 1개, 워커 3개",
+    "오토스케일링": "꺼짐",
+    "Redis": "꺼짐",
+    "실행 횟수": "1회"
+  },
+  "metrics": [
+    {"key": "sold", "label": "확정 판매량", "unit": "장"},
+    {"key": "remaining_stock", "label": "최종 남은 재고", "unit": "장"},
+    {"key": "oversold", "label": "초과 판매", "unit": "건"},
+    {"key": "accepted_requests", "label": "예매 접수", "unit": "건"},
+    {"key": "http_requests", "label": "k6 HTTP 요청", "unit": "건"},
+    {"key": "http_failures", "label": "k6 HTTP 실패(관리자 재고 조회)", "unit": "건"},
+    {"key": "reservation_accept_errors", "label": "예매 접수 오류", "unit": "건"},
+    {"key": "k6_dropped_iterations", "label": "k6 미전송", "unit": "건"},
+    {"key": "api_p50_ms", "label": "API 응답 중앙값", "unit": "ms"},
+    {"key": "api_p95_ms", "label": "API 응답 p95", "unit": "ms"},
+    {"key": "accept_to_result_p95_s", "label": "접수→결과 p95", "unit": "초"},
+    {"key": "sqs_visible_messages_peak", "label": "SQS 최대 대기 메시지", "unit": "건"},
+    {"key": "sellout_seconds", "label": "재고 등록부터 판매 완료까지", "unit": "초"},
+    {"key": "queue_drain_seconds_approx", "label": "재고 등록부터 큐 소진까지(약)", "unit": "초"}
+  ],
+  "runs": [
+    {
+      "run_id": "seoul-2026-12-13-15000-shard8",
+      "label": "15,000장 · 샤드 8",
+      "values": {
+        "sold": 15000,
+        "remaining_stock": 0,
+        "oversold": 0,
+        "accepted_requests": 20348,
+        "http_requests": 20369,
+        "http_failures": 2,
+        "reservation_accept_errors": 0,
+        "k6_dropped_iterations": 3653,
+        "api_p50_ms": 1580,
+        "api_p95_ms": 2430,
+        "accept_to_result_p95_s": null,
+        "sqs_visible_messages_peak": 12103,
+        "sellout_seconds": 222,
+        "queue_drain_seconds_approx": 590
+      }
+    }
+  ]
+}
