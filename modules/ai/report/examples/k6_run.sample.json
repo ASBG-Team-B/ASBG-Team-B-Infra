@@ -1,0 +1,36 @@
+{
+  "source": "샤드 비교 리포트 연동 샘플 · 검증용 가상 수치",
+  "test_conditions": {
+    "목적": "시드니 팀 테스트 회차 ID를 사용한 로컬 파일 연동 검증",
+    "부하 시간": "60초"
+  },
+  "runs": [
+    {
+      "run_id": "r-main-shard1",
+      "label": "샤드 1",
+      "shards": 1,
+      "stock": 2000,
+      "target_rps": 200,
+      "accepted_requests": 2390,
+      "http_request_p95_ms": 180.5
+    },
+    {
+      "run_id": "r-main-shard4",
+      "label": "샤드 4",
+      "shards": 4,
+      "stock": 2000,
+      "target_rps": 200,
+      "accepted_requests": 2381,
+      "http_request_p95_ms": 76.5
+    },
+    {
+      "run_id": "r-main-shard8",
+      "label": "샤드 8",
+      "shards": 8,
+      "stock": 2000,
+      "target_rps": 200,
+      "accepted_requests": 2410,
+      "http_request_p95_ms": 30.5
+    }
+  ]
+}
