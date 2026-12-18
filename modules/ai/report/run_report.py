@@ -18,6 +18,7 @@ K6_METRICS = {
     "stock": ("초기 재고", "장"),
     "target_rps": ("목표 유입량", "RPS"),
     "accepted_requests": ("예매 접수", "건"),
+    "no_result_within_15s": ("15초 안에 결과 없음", "건"),
     "http_request_p95_ms": ("k6 HTTP 응답 p95", "ms"),
 }
 ATHENA_COLUMNS = {
