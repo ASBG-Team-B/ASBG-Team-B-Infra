@@ -1,0 +1,4 @@
+run_id,shards,deduct_ops,confirmed,sold_out,conflicts,shard_misses,replan_ops,retries,p50_ms,p95_ms,p99_ms,max_ms
+sample-shard4,4,2381,2000,381,204,1510,98,40,18,138,200,300
+sample-shard8,8,2410,2000,410,115,3105,148,85,20,241,320,500
+sample-shard1,1,2390,2000,390,770,390,300,91,25,98,160,250
