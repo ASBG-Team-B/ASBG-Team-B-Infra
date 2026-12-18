@@ -4,6 +4,19 @@ from pathlib import Path
 
 
 REPORT_DIR = Path(__file__).resolve().parent
+CHART_METRICS = (
+    "http_request_p95_ms",
+    "api_p95_ms",
+    "stock_deduct_p95_ms",
+    "confirmed_p95_ms",
+    "accept_to_result_p95_s",
+    "sold_out_p95_ms",
+)
+ANALYSIS_SECTIONS = (
+    ("conclusion", "## 핵심 결론"),
+    ("evidence", "## 수치 근거와 해석"),
+    ("limitations", "## 한계와 다음 확인"),
+)
 
 
 def require_text(record, key, location):
@@ -87,18 +100,110 @@ def render_comparison_table(report):
     return "\n".join("| " + " | ".join(row) + " |" for row in rows)
 
 
-def render_report_header(report):
-    conditions = "\n".join(
+def render_metric_chart(report):
+    priority = {key: index for index, key in enumerate(CHART_METRICS)}
+    metrics = sorted(report["metrics"], key=lambda metric: priority.get(metric["key"], len(priority)))
+
+    for metric in metrics:
+        values = [run["values"].get(metric["key"]) for run in report["runs"]]
+        # Keep missing or nonnumeric values distinct from a measured zero.
+        values = [value if type(value) in (int, float) and value >= 0 else None for value in values]
+        maximum = max((value for value in values if value is not None), default=None)
+        if maximum is None:
+            continue
+
+        title = metric["label"]
+        if metric.get("unit"):
+            title = f"{title} ({metric['unit']})"
+        if len(values) == 1:
+            return f"**{title}** · {values[0]:,}"
+
+        labels = [" ".join(run["label"].split()) for run in report["runs"]]
+        label_width = max(map(len, labels))
+        bar_width = 18
+        rows = []
+        for label, value in zip(labels, values):
+            if value is None:
+                rows.append(f"{label:<{label_width}}  {'':<{bar_width}}  미확인")
+                continue
+            blocks = max(1, round(value / maximum * bar_width)) if value > 0 else 0
+            bar = "█" * blocks
+            rows.append(f"{label:<{label_width}}  {bar:<{bar_width}}  {value:,}")
+        return f"**{title}**\n\n```text\n" + "\n".join(rows) + "\n```"
+
+    return "차트로 표시할 실측값이 없습니다."
+
+
+def render_unconfirmed_rate_chart(report):
+    rows = []
+    has_valid_rate = False
+
+    for run in report["runs"]:
+        label = " ".join(run["label"].split())
+        values = run["values"]
+        accepted = values.get("accepted_requests")
+        unconfirmed = values.get("no_result_within_15s")
+
+        if (
+            type(accepted) is not int
+            or type(unconfirmed) is not int
+            or accepted <= 0
+            or not 0 <= unconfirmed <= accepted
+        ):
+            rows.append(f"{label}  미확인")
+            continue
+
+        has_valid_rate = True
+        rate = unconfirmed / accepted
+        bar_width = 20
+        filled = round(rate * bar_width)
+        bar = "█" * filled + "░" * (bar_width - filled)
+        rows.append(f"{label}  {bar}  {rate:.2%} ({unconfirmed:,}/{accepted:,}건)")
+
+    if not has_valid_rate:
+        return None
+
+    return "\n".join([
+        "**15초 내 결과 미확인 비율 (%)**",
+        "",
+        "```text",
+        *rows,
+        "```",
+        "",
+        "막대 전체 폭은 100%이며, 비율은 전체 예매 접수 건을 기준으로 계산했다. "
+        "15초 내 결과 미확인 건의 최종 처리 상태는 이 집계에서 확인할 수 없다.",
+    ])
+
+
+def render_test_conditions(report):
+    return "\n".join(
         f"- {label} — {value if value is not None else '미확인'}"
         for label, value in report["test_conditions"].items()
     )
-    return "\n\n".join((
-        f"# {report['source']}",
+
+
+def render_presentation(report, analysis=None):
+    sections = [f"# {report['source']}"]
+    conclusion, *supporting_sections = ANALYSIS_SECTIONS
+    if analysis is not None:
+        key, heading = conclusion
+        sections.extend((heading, analysis[key]))
+
+    sections.extend(("## 실측 차트", render_metric_chart(report)))
+    unconfirmed_rate_chart = render_unconfirmed_rate_chart(report)
+    if unconfirmed_rate_chart is not None:
+        sections.append(unconfirmed_rate_chart)
+    if analysis is not None:
+        for key, heading in supporting_sections:
+            sections.extend((heading, analysis[key]))
+
+    sections.extend((
         "## 실험 조건",
-        conditions,
-        "## 회차별 지표",
+        render_test_conditions(report),
+        "## 전체 지표",
         render_comparison_table(report),
     ))
+    return "\n\n".join(sections)
 
 
 def generate_analysis(client, model_id, prompt, input_json):
@@ -117,10 +222,20 @@ def generate_analysis(client, model_id, prompt, input_json):
     analysis = "\n".join(block["text"] for block in content if "text" in block).strip()
     if not analysis:
         raise RuntimeError("Bedrock 응답에 분석 본문이 없습니다.")
-    return analysis
+    lines = analysis.splitlines()
+    if len(lines) >= 3 and lines[0].lower() in ("```json", "```") and lines[-1] == "```":
+        analysis = "\n".join(lines[1:-1])
+
+    try:
+        sections = json.loads(analysis)
+    except json.JSONDecodeError as error:
+        raise ValueError("Bedrock 분석 본문을 JSON으로 읽을 수 없습니다.") from error
+    if not isinstance(sections, dict):
+        raise ValueError("Bedrock 분석 본문은 JSON 객체여야 합니다.")
+    return {key: require_text(sections, key, "Bedrock 분석 본문").strip() for key, _ in ANALYSIS_SECTIONS}
 
 
-def save_generated_report(args, report_header, prompt, input_json):
+def save_generated_report(args, report, prompt, input_json):
     if args.output.exists():
         raise FileExistsError(f"이미 있는 출력 파일입니다. 새 경로를 지정해 주세요. {args.output}")
     if not args.output.parent.is_dir():
@@ -139,8 +254,9 @@ def save_generated_report(args, report_header, prompt, input_json):
     except (BotoCoreError, ClientError) as error:
         raise RuntimeError(f"Bedrock 호출에 실패했습니다. {error}") from error
 
+    markdown = render_presentation(report, analysis)
     with args.output.open("x", encoding="utf-8") as output_file:
-        output_file.write(f"{report_header}\n\n{analysis}\n")
+        output_file.write(markdown + "\n")
 
 
 def main():
@@ -162,9 +278,8 @@ def main():
         report = load_report(args.metrics)
         prompt = (REPORT_DIR / "prompt.md").read_text(encoding="utf-8").strip()
         input_json = json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False)
-        report_header = render_report_header(report)
         if args.generate:
-            save_generated_report(args, report_header, prompt, input_json)
+            save_generated_report(args, report, prompt, input_json)
     except (OSError, ValueError, RuntimeError) as error:
         parser.error(str(error))
 
@@ -172,7 +287,7 @@ def main():
         print(f"리포트를 저장했습니다. {args.output}")
         return
 
-    print(report_header)
+    print(render_presentation(report))
     print("\n## 모델에 보낼 작성 지시\n")
     print(prompt)
     print("\n## 모델에 보낼 입력 JSON\n")
