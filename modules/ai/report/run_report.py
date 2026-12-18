@@ -1,14 +1,18 @@
 import argparse
 import csv
 import json
+import re
 import subprocess
 import sys
 from math import isfinite
 from pathlib import Path
+from shutil import copyfile
+from tempfile import TemporaryDirectory
 
 from generate_report import require_records, require_text
 
 
+EXECUTION_ID = re.compile(r"run-[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 K6_METRICS = {
     "shards": ("샤드 수", "개"),
     "stock": ("초기 재고", "장"),
@@ -57,7 +61,21 @@ def read_athena_rows(path):
     return rows
 
 
-def build_report(k6_path, athena_path):
+def athena_skip_reason(run_id, athena_rows, sample):
+    if sample:
+        if not run_id.startswith("sample-"):
+            return "--sample 모드에서는 sample- 접두사가 있는 회차만 병합합니다."
+    elif run_id.startswith("sample-"):
+        return "샘플 회차를 병합하려면 --sample을 지정하세요."
+    elif not EXECUTION_ID.fullmatch(run_id):
+        return "run-<UUID> 형식의 실행 ID가 없어 동일한 실행인지 확인할 수 없습니다."
+
+    if run_id not in athena_rows:
+        return "Athena CSV에 동일한 run_id가 없습니다."
+    return None
+
+
+def build_report(k6_path, athena_path, *, sample=False):
     k6 = json.loads(k6_path.read_text(encoding="utf-8-sig"))
     if not isinstance(k6, dict):
         raise ValueError("k6 JSON의 최상위 값은 객체여야 합니다.")
@@ -87,10 +105,18 @@ def build_report(k6_path, athena_path):
             ):
                 raise ValueError(f"{run_id}의 {key}는 0 이상의 유한한 수 또는 null이어야 합니다.")
 
-        athena_shards, athena_values = athena_rows.get(run_id, (shards, missing_values))
-        if athena_shards != shards:
-            raise ValueError(f"{run_id}의 샤드 수가 다릅니다. k6 {shards}, Athena {athena_shards}")
-        runs.append({"run_id": run_id, "label": label, "values": {**values, **athena_values}})
+        result = {"run_id": run_id, "label": label, "values": values}
+        reason = athena_skip_reason(run_id, athena_rows, sample)
+        if reason:
+            values.update(missing_values)
+            result["athena_skip_reason"] = reason
+            print(f"{run_id}: Athena 병합 생략 — {reason}", file=sys.stderr)
+        else:
+            athena_shards, athena_values = athena_rows[run_id]
+            if athena_shards != shards:
+                raise ValueError(f"{run_id}의 샤드 수가 다릅니다. k6 {shards}, Athena {athena_shards}")
+            values.update(athena_values)
+        runs.append(result)
 
     metrics = [
         {"key": key, "label": label, "unit": unit} for key, (label, unit) in K6_METRICS.items()
@@ -102,6 +128,21 @@ def build_report(k6_path, athena_path):
     return {"source": source, "test_conditions": conditions, "metrics": metrics, "runs": runs}
 
 
+def run_generator(args, snapshot):
+    generator = Path(__file__).with_name("generate_report.py")
+    command = [sys.executable, str(generator), "--metrics", str(snapshot)]
+    if args.generate:
+        command.extend([
+            "--generate", "--region", args.region, "--model-id", args.model_id,
+            "--output", str(args.output),
+        ])
+        if args.profile:
+            command.extend(["--profile", args.profile])
+    else:
+        command.append("--preview")
+    return subprocess.run(command).returncode
+
+
 def main():
     parser = argparse.ArgumentParser(description="k6와 Athena 결과를 합쳐 분석 리포트 생성")
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -109,6 +150,7 @@ def main():
     mode.add_argument("--generate", action="store_true", help="Bedrock으로 Markdown 리포트 생성")
     parser.add_argument("--k6-json", type=Path, required=True, help="회차별 k6 결과 JSON")
     parser.add_argument("--athena-csv", type=Path, required=True, help="Athena 샤드 비교 집계 CSV")
+    parser.add_argument("--sample", action="store_true", help="sample- 회차 ID를 가진 샘플 데이터끼리만 병합")
     parser.add_argument("--report-input", type=Path, required=True, help="병합한 리포트 입력 JSON 저장 경로")
     parser.add_argument("--region", help="Bedrock 호출 리전")
     parser.add_argument("--profile", help="AWS 프로필 이름")
@@ -125,25 +167,18 @@ def main():
     try:
         if len({path.resolve() for path in paths}) != len(paths):
             raise ValueError("k6 JSON, Athena CSV, 리포트 입력 JSON과 Markdown은 서로 다른 경로여야 합니다.")
-        report = build_report(args.k6_json, args.athena_csv)
+        report = build_report(args.k6_json, args.athena_csv, sample=args.sample)
         report_json = json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False)
-        args.report_input.write_text(report_json + "\n", encoding="utf-8")
+        with TemporaryDirectory(dir=args.report_input.parent) as temp_dir:
+            snapshot = Path(temp_dir) / "metrics.json"
+            snapshot.write_text(report_json + "\n", encoding="utf-8")
+            # Publish a complete copy while keeping this invocation's generator input private.
+            export = Path(temp_dir) / "export.json"
+            copyfile(snapshot, export)
+            export.replace(args.report_input)
+            return run_generator(args, snapshot)
     except (OSError, ValueError, csv.Error) as error:
         parser.error(str(error))
-
-    generator = Path(__file__).with_name("generate_report.py")
-    command = [sys.executable, str(generator), "--metrics", str(args.report_input)]
-    if args.generate:
-        command.extend([
-            "--generate", "--region", args.region, "--model-id", args.model_id,
-            "--output", str(args.output),
-        ])
-        if args.profile:
-            command.extend(["--profile", args.profile])
-    else:
-        command.append("--preview")
-    return subprocess.run(command).returncode
-
 
 if __name__ == "__main__":
     sys.exit(main())
