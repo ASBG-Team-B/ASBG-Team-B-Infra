@@ -110,6 +110,8 @@ locals {
       { name = "TICKETING_TABLES_TICKETSTOCK", value = local.table_names.ticket_stock },
       { name = "TICKETING_TABLES_STOCKDEDUCTIONS", value = local.table_names.stock_deductions },
       { name = "TICKETING_TABLES_STOCKRESTORELOGS", value = local.table_names.stock_restore_logs },
+      # Redis를 끄면(enable_redis = false) 앱 캐시도 끔 → 없는 Redis(localhost:6379)에 접속 시도·경고 로그 폭증 방지
+      { name = "TICKETING_STOCK_CACHE_ENABLED", value = tostring(var.enable_redis) },
     ],
     var.enable_redis ? [
       {
