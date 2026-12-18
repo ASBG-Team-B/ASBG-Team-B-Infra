@@ -36,9 +36,9 @@ module "entry" {
   rate_window_sec = 60
   waf_exempt_k6   = var.waf_exempt_k6
 
-  # 로그 파트와 합칠 때 채우기 (null이면 이 모듈이 임시로 만듦)
-  alb_log_bucket_name     = var.alb_log_bucket_name
-  waf_log_destination_arn = var.waf_log_destination_arn
+  # 로그 파트 연동: 로그 레이크 버킷, WAF Firehose로 직접 연결
+  alb_log_bucket_name     = module.logging.log_bucket_name
+  waf_log_destination_arn = module.logging.waf_log_destination_arn
 }
 
 # ---------- [예매 처리 · 맹영아·이수아·김가은] ----------
@@ -99,12 +99,16 @@ module "reservation" {
 #   ...
 # }
 
-# ---------- [로그/분석] 예시 ----------
-# module "logging" {
-#   source = "../../modules/logging"
-#   ...
-# }
-# → 만든 뒤 위 entry 모듈의 alb_log_bucket_name / waf_log_destination_arn 에 연결
+# ---------- [로그/분석 · 오소원] ----------
+module "logging" {
+  source = "../../modules/logging"
+
+  name = local.name
+
+  # 앱 지표 CloudWatch 구독은 예매처리(reservation) 모듈이
+  # ECS 로그그룹 이름을 output 으로 노출하면 그때 연결. 현재는 ALB, WAF 로그만 수집.
+  app_log_group_names = []
+}
 
 # ---------- [AI] 트래픽 예측 Lambda ----------
 module "ai" {
