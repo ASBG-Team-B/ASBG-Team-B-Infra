@@ -134,6 +134,14 @@ def render_metric_chart(report):
     return "차트로 표시할 실측값이 없습니다."
 
 
+def whole_number_count(value):
+    if type(value) is int:
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    return None
+
+
 def render_unconfirmed_rate_chart(report):
     rows = []
     has_valid_rate = False
@@ -141,12 +149,12 @@ def render_unconfirmed_rate_chart(report):
     for run in report["runs"]:
         label = " ".join(run["label"].split())
         values = run["values"]
-        accepted = values.get("accepted_requests")
-        unconfirmed = values.get("no_result_within_15s")
+        accepted = whole_number_count(values.get("accepted_requests"))
+        unconfirmed = whole_number_count(values.get("no_result_within_15s"))
 
         if (
-            type(accepted) is not int
-            or type(unconfirmed) is not int
+            accepted is None
+            or unconfirmed is None
             or accepted <= 0
             or not 0 <= unconfirmed <= accepted
         ):
