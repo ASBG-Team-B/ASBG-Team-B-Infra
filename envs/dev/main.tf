@@ -49,6 +49,8 @@ module "reservation" {
   source     = "../../modules/reservation"
   depends_on = [module.entry]
 
+  enable_container_insights = var.scaling_capacity != null
+
   name               = local.name
   vpc_id             = module.network.vpc_id
   private_subnet_ids = module.network.private_subnet_ids
@@ -94,12 +96,33 @@ module "reservation" {
 #   }
 # }
 
-# ---------- [스케일링] 예시: 요청 수 기반 확장 ----------
-# module "scaling" {
-#   source = "../../modules/scaling"
-#   alb_request_count_resource_label = module.entry.alb_request_count_resource_label
-#   ...
-# }
+# ---------- [스케일링] ECS 확장 대상 ----------
+module "scaling" {
+  source = "../../modules/scaling"
+  count  = var.scaling_capacity == null ? 0 : 1
+
+  ecs_cluster_name    = module.reservation.ecs_cluster_name
+  api_service_name    = module.reservation.api_service_name
+  worker_service_name = module.reservation.worker_service_name
+  capacity = var.scaling_capacity == null ? null : {
+    api = {
+      min = coalesce(var.scaling_capacity.api.min, var.api_desired_count)
+      max = var.scaling_capacity.api.max
+    }
+    worker = {
+      min = coalesce(var.scaling_capacity.worker.min, var.worker_desired_count)
+      max = var.scaling_capacity.worker.max
+    }
+  }
+
+  alb_request_count_resource_label   = module.entry.alb_request_count_resource_label
+  api_requests_per_target_per_minute = coalesce(var.api_requests_per_target_per_minute, 6000)
+
+  sqs_queue_name          = module.reservation.sqs_queue_name
+  worker_backlog_per_task = coalesce(var.worker_backlog_per_task, 50)
+
+  ticket_opening = var.ticket_opening
+}
 
 # ---------- [로그/분석 · 오소원] ----------
 module "logging" {

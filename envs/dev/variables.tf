@@ -75,6 +75,21 @@ variable "worker_desired_count" {
   default = 1
 }
 
+variable "api_requests_per_target_per_minute" {
+  description = "미지정 시 6000. API 대상당 분당 목표 요청 수(초당 요청 수 × 60)"
+  type        = number
+  default     = null
+}
+
+variable "scaling_capacity" {
+  description = "기본 최소 수는 서비스별 desired_count를 따릅니다. null이면 자동 확장을 끕니다."
+  type = object({
+    api    = optional(object({ min = optional(number), max = number }), { max = 5 })
+    worker = optional(object({ min = optional(number), max = number }), { max = 10 })
+  })
+  default = {}
+}
+
 variable "forecast_schedule" {
   description = "Optional one-time forecast invocation in Asia/Seoul."
   type = object({
@@ -91,4 +106,23 @@ variable "enable_api_latency_anomaly" {
   description = "Enable the API p95 latency anomaly alarm."
   type        = bool
   default     = false
+}
+
+
+variable "worker_backlog_per_task" {
+  description = "미지정 시 50. 실행 중인 Worker 하나당 목표 대기 메시지 수"
+  type        = number
+  default     = null
+}
+
+variable "ticket_opening" {
+  description = "단일 티켓 오픈 일정. 한국 시각(예: 2030-01-01T20:00:00+09:00) 기준이며 null이면 예약하지 않습니다."
+  type = object({
+    opens_at              = string
+    api_min               = number
+    worker_min            = number
+    lead_minutes          = optional(number, 5)
+    restore_after_minutes = optional(number, 15)
+  })
+  default = null
 }

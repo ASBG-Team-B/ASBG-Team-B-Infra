@@ -3,6 +3,14 @@ data "aws_region" "current" {}
 resource "aws_ecs_cluster" "main" {
   name = "${var.name}-cluster"
   tags = var.tags
+
+  dynamic "setting" {
+    for_each = var.enable_container_insights ? ["enabled"] : []
+    content {
+      name  = "containerInsights"
+      value = setting.value
+    }
+  }
 }
 
 resource "aws_cloudwatch_log_group" "api" {
@@ -214,6 +222,11 @@ resource "aws_ecs_service" "api" {
   launch_type                       = "FARGATE"
   health_check_grace_period_seconds = 150
   tags                              = var.tags
+  # 생성 후에는 Application Auto Scaling이 조정한 태스크 수를 유지한다.
+  lifecycle {
+    ignore_changes = [desired_count]
+  }
+
 
   network_configuration {
     subnets          = var.private_subnet_ids
@@ -235,6 +248,11 @@ resource "aws_ecs_service" "worker" {
   desired_count   = var.worker_desired_count
   launch_type     = "FARGATE"
   tags            = var.tags
+  # 생성 후에는 Application Auto Scaling이 조정한 태스크 수를 유지한다.
+  lifecycle {
+    ignore_changes = [desired_count]
+  }
+
 
   network_configuration {
     subnets          = var.private_subnet_ids

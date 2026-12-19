@@ -137,3 +137,9 @@ variable "worker_desired_count" {
   type    = number
   default = 1
 }
+
+variable "enable_container_insights" {
+  description = "Worker 확장에 필요한 서비스별 RunningTaskCount 지표 수집"
+  type        = bool
+  default     = false
+}
