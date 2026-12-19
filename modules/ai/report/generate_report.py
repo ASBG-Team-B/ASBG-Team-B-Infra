@@ -1,9 +1,12 @@
 import argparse
 import json
+import logging
 import re
+from collections import Counter
 from pathlib import Path
 
 
+logger = logging.getLogger(__name__)
 REPORT_DIR = Path(__file__).resolve().parent
 CHART_METRICS = (
     "http_request_p95_ms",
@@ -79,10 +82,19 @@ def table_cell(value):
     return " ".join(str(value).splitlines()).replace("\\", "\\\\").replace("|", "\\|")
 
 
-def render_comparison_table(report):
+def display_run_labels(runs):
+    labels = {run["run_id"]: " ".join(run["label"].split()) for run in runs}
+    label_counts = Counter(labels.values())
+    return {
+        run_id: f"{label} ({run_id})" if label_counts[label] > 1 else label
+        for run_id, label in labels.items()
+    }
+
+
+def render_comparison_table(report, run_labels):
     runs = report["runs"]
     rows = [
-        ["지표"] + [table_cell(run["label"]) for run in runs],
+        ["지표"] + [table_cell(run_labels[run["run_id"]]) for run in runs],
         ["---"] + ["---:"] * len(runs),
     ]
 
@@ -96,7 +108,7 @@ def render_comparison_table(report):
     return "\n".join("| " + " | ".join(row) + " |" for row in rows)
 
 
-def render_metric_chart(report):
+def render_metric_chart(report, run_labels):
     priority = {key: index for index, key in enumerate(CHART_METRICS)}
     metrics = sorted(report["metrics"], key=lambda metric: priority.get(metric["key"], len(priority)))
 
@@ -114,7 +126,7 @@ def render_metric_chart(report):
         if len(values) == 1:
             return f"**{title}** · {values[0]:,}"
 
-        labels = [" ".join(run["label"].split()) for run in report["runs"]]
+        labels = [run_labels[run["run_id"]] for run in report["runs"]]
         label_width = max(map(len, labels))
         bar_width = 18
         rows = []
@@ -155,7 +167,7 @@ def lowest_runs(runs, values):
         return []
 
     lowest = min(values)
-    return [run["label"] for run, value in zip(runs, values) if value == lowest]
+    return [run["run_id"] for run, value in zip(runs, values) if value == lowest]
 
 
 def build_analysis_facts(report):
@@ -196,20 +208,20 @@ def build_model_input(report):
     return {**report, "analysis_facts": build_analysis_facts(report)}
 
 
-def render_measured_conclusion(facts):
+def render_measured_conclusion(facts, run_labels):
     lines = []
     for criterion, key in (
         ("HTTP 응답 속도", "lowest_http_response_p95_runs"),
         ("15초 내 예매 결과 확인", "lowest_15s_unconfirmed_rate_runs"),
     ):
-        runs = facts[key]
-        if runs:
-            labels = ", ".join(" ".join(label.split()) for label in runs)
+        run_ids = facts[key]
+        if run_ids:
+            labels = ", ".join(run_labels[run_id] for run_id in run_ids)
             lines.append(f"- **{criterion} 우선** · {labels}")
     return "\n".join(lines)
 
 
-def render_measured_evidence(report, facts):
+def render_measured_evidence(report, facts, run_labels):
     http_key = facts["http_response_p95_metric"]
     rows = [
         "| 회차 | HTTP 응답 p95 (ms) | 접수→결과 p95 (초) | 15초 내 결과 미확인 비율 (미확인 / 전체 접수) |",
@@ -225,7 +237,7 @@ def render_measured_evidence(report, facts):
             unconfirmed = f"{rate:.2f}% ({count:,}/{accepted:,}건)"
 
         rows.append(
-            f"| {table_cell(run['label'])} | {table_cell(values.get(http_key))} "
+            f"| {table_cell(run_labels[run['run_id']])} | {table_cell(values.get(http_key))} "
             f"| {table_cell(values.get('accept_to_result_p95_s'))} | {unconfirmed} |"
         )
 
@@ -246,35 +258,35 @@ def render_interpretation(report, facts, model_topic=None):
             "15초 내 결과 미확인 비율은 전체 예매 접수 중 관측 시간 안에 결과를 확인하지 못한 비중이다."
         )
 
-    explanations = {"measurement_scope": " ".join(measurement_scope)}
     default_topic = "measurement_scope"
+    explanation = " ".join(measurement_scope)
     fastest_http = set(facts["lowest_http_response_p95_runs"])
     lowest_unconfirmed = set(facts["lowest_15s_unconfirmed_rate_runs"])
     if fastest_http and lowest_unconfirmed:
         if fastest_http.isdisjoint(lowest_unconfirmed):
             default_topic = "different_winners"
-            explanations[default_topic] = (
+            explanation = (
                 "HTTP 응답이 가장 빠른 회차와 예매 결과 미확인 비율이 가장 낮은 회차가 달랐다. "
                 "응답 속도와 결과 확인 중 어느 지표를 우선하는지에 따라 유리한 구성이 달라진다."
             )
         else:
             default_topic = "shared_winner"
-            explanations[default_topic] = (
+            explanation = (
                 "두 지표에서 모두 최저값을 기록한 회차가 있다. "
                 "이 판단은 이번 실험 조건에서 관측한 결과에 해당한다."
             )
 
-    if isinstance(model_topic, str) and model_topic in explanations:
-        return explanations[model_topic]
-    return explanations[default_topic]
+    if model_topic is not None and model_topic != default_topic:
+        logger.warning("Bedrock 해석 주제가 실측 결과와 다릅니다. 실측값으로 선택한 해석을 사용합니다.")
+    return explanation
 
 
-def render_unconfirmed_rate_chart(report):
+def render_unconfirmed_rate_chart(report, run_labels):
     rows = []
     has_valid_rate = False
 
     for run in report["runs"]:
-        label = " ".join(run["label"].split())
+        label = run_labels[run["run_id"]]
         stats = result_confirmation_stats(run["values"])
         if stats is None:
             rows.append(f"{label}  미확인")
@@ -334,15 +346,16 @@ def render_limitations(report, facts):
 def render_presentation(report, analysis=None):
     sections = [f"# {report['source']}"]
     facts = build_analysis_facts(report)
-    conclusion = render_measured_conclusion(facts)
+    run_labels = display_run_labels(report["runs"])
+    conclusion = render_measured_conclusion(facts, run_labels)
     if conclusion:
         sections.extend(("## 핵심 결론", conclusion))
 
     sections.extend((
-        "## 수치 근거", render_measured_evidence(report, facts),
-        "## 실측 차트", render_metric_chart(report),
+        "## 수치 근거", render_measured_evidence(report, facts, run_labels),
+        "## 실측 차트", render_metric_chart(report, run_labels),
     ))
-    unconfirmed_rate_chart = render_unconfirmed_rate_chart(report)
+    unconfirmed_rate_chart = render_unconfirmed_rate_chart(report, run_labels)
     if unconfirmed_rate_chart is not None:
         sections.append(unconfirmed_rate_chart)
     interpretation = render_interpretation(
@@ -358,7 +371,7 @@ def render_presentation(report, analysis=None):
         "## 실험 조건",
         render_test_conditions(report),
         "## 전체 지표",
-        render_comparison_table(report),
+        render_comparison_table(report, run_labels),
     ))
     return "\n\n".join(sections)
 
@@ -391,7 +404,7 @@ def generate_analysis(client, model_id, prompt, input_json):
 
     stop_reason = response.get("stopReason")
     if stop_reason != "end_turn":
-        raise RuntimeError(f"Bedrock 리포트 생성이 완료되지 않았습니다. 종료 사유는 {stop_reason}입니다.")
+        logger.warning("Bedrock 응답이 일반 종료로 끝나지 않았습니다. 종료 사유는 %s입니다.", stop_reason)
 
     content = response.get("output", {}).get("message", {}).get("content", [])
     analysis = "\n".join(block["text"] for block in content if "text" in block)
