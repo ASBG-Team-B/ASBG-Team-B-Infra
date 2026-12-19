@@ -1,5 +1,6 @@
 import argparse
 import json
+import re
 from pathlib import Path
 
 
@@ -11,11 +12,6 @@ CHART_METRICS = (
     "confirmed_p95_ms",
     "accept_to_result_p95_s",
     "sold_out_p95_ms",
-)
-ANALYSIS_SECTIONS = (
-    ("conclusion", "## 핵심 결론"),
-    ("evidence", "## 수치 근거와 해석"),
-    ("limitations", "## 한계와 다음 확인"),
 )
 
 
@@ -142,27 +138,150 @@ def whole_number_count(value):
     return None
 
 
+def result_confirmation_stats(values):
+    accepted = whole_number_count(values.get("accepted_requests"))
+    unconfirmed = whole_number_count(values.get("no_result_within_15s"))
+    if accepted is None or unconfirmed is None or accepted <= 0:
+        return None
+    if not 0 <= unconfirmed <= accepted:
+        return None
+    return accepted, unconfirmed, unconfirmed / accepted
+
+
+def lowest_runs(runs, values):
+    if len(runs) < 2 or any(
+        type(value) not in (int, float) or not value >= 0 for value in values
+    ):
+        return []
+
+    lowest = min(values)
+    return [run["label"] for run, value in zip(runs, values) if value == lowest]
+
+
+def build_analysis_facts(report):
+    runs = report["runs"]
+    stats = [result_confirmation_stats(run["values"]) for run in runs]
+    metric_labels = {metric["key"]: metric["label"] for metric in report["metrics"]}
+    http_key = next(
+        (key for key in ("http_request_p95_ms", "api_p95_ms") if key in metric_labels),
+        None,
+    )
+    population = report["test_conditions"].get("결과 지연 집계 대상")
+    if not population and "결과 확인 건" in metric_labels.get("accept_to_result_p95_s", ""):
+        population = "상태 조회에서 결과를 확인한 예매"
+
+    return {
+        "http_response_p95_metric": http_key,
+        "lowest_http_response_p95_runs": lowest_runs(
+            runs, [run["values"].get(http_key) for run in runs]
+        ),
+        "lowest_15s_unconfirmed_rate_runs": lowest_runs(
+            runs, [entry[2] if entry is not None else None for entry in stats]
+        ),
+        "result_latency_population": population,
+        "confirmation_by_run": [
+            {
+                "run_id": run["run_id"],
+                "label": run["label"],
+                "accepted_requests": whole_number_count(run["values"].get("accepted_requests")),
+                "unconfirmed_within_15s": entry[1] if entry is not None else None,
+                "unconfirmed_rate_percent": round(entry[2] * 100, 2) if entry is not None else None,
+            }
+            for run, entry in zip(runs, stats)
+        ],
+    }
+
+
+def build_model_input(report):
+    return {**report, "analysis_facts": build_analysis_facts(report)}
+
+
+def render_measured_conclusion(facts):
+    lines = []
+    for criterion, key in (
+        ("HTTP 응답 속도", "lowest_http_response_p95_runs"),
+        ("15초 내 예매 결과 확인", "lowest_15s_unconfirmed_rate_runs"),
+    ):
+        runs = facts[key]
+        if runs:
+            labels = ", ".join(" ".join(label.split()) for label in runs)
+            lines.append(f"- **{criterion} 우선** · {labels}")
+    return "\n".join(lines)
+
+
+def render_measured_evidence(report, facts):
+    http_key = facts["http_response_p95_metric"]
+    rows = [
+        "| 회차 | HTTP 응답 p95 (ms) | 접수→결과 p95 (초) | 15초 내 결과 미확인 비율 (미확인 / 전체 접수) |",
+        "| --- | ---: | ---: | ---: |",
+    ]
+    for run, confirmation in zip(report["runs"], facts["confirmation_by_run"]):
+        values = run["values"]
+        rate = confirmation["unconfirmed_rate_percent"]
+        unconfirmed = "미확인"
+        if rate is not None:
+            count = confirmation["unconfirmed_within_15s"]
+            accepted = confirmation["accepted_requests"]
+            unconfirmed = f"{rate:.2f}% ({count:,}/{accepted:,}건)"
+
+        rows.append(
+            f"| {table_cell(run['label'])} | {table_cell(values.get(http_key))} "
+            f"| {table_cell(values.get('accept_to_result_p95_s'))} | {unconfirmed} |"
+        )
+
+    population = facts["result_latency_population"]
+    if population:
+        rows.extend(("", f"접수→결과 p95 집계 대상 · {population}"))
+    return "\n".join(rows)
+
+
+def render_interpretation(report, facts, model_topic=None):
+    measurement_scope = []
+    http_key = facts["http_response_p95_metric"]
+    http_values = (run["values"].get(http_key) for run in report["runs"])
+    if any(type(value) in (int, float) and value >= 0 for value in http_values):
+        measurement_scope.append("HTTP 응답 p95는 개별 HTTP 요청의 응답 시간을 요약한다.")
+    if any(row["unconfirmed_rate_percent"] is not None for row in facts["confirmation_by_run"]):
+        measurement_scope.append(
+            "15초 내 결과 미확인 비율은 전체 예매 접수 중 관측 시간 안에 결과를 확인하지 못한 비중이다."
+        )
+
+    explanations = {"measurement_scope": " ".join(measurement_scope)}
+    default_topic = "measurement_scope"
+    fastest_http = set(facts["lowest_http_response_p95_runs"])
+    lowest_unconfirmed = set(facts["lowest_15s_unconfirmed_rate_runs"])
+    if fastest_http and lowest_unconfirmed:
+        if fastest_http.isdisjoint(lowest_unconfirmed):
+            default_topic = "different_winners"
+            explanations[default_topic] = (
+                "HTTP 응답이 가장 빠른 회차와 예매 결과 미확인 비율이 가장 낮은 회차가 달랐다. "
+                "응답 속도와 결과 확인 중 어느 지표를 우선하는지에 따라 유리한 구성이 달라진다."
+            )
+        else:
+            default_topic = "shared_winner"
+            explanations[default_topic] = (
+                "두 지표에서 모두 최저값을 기록한 회차가 있다. "
+                "이 판단은 이번 실험 조건에서 관측한 결과에 해당한다."
+            )
+
+    if isinstance(model_topic, str) and model_topic in explanations:
+        return explanations[model_topic]
+    return explanations[default_topic]
+
+
 def render_unconfirmed_rate_chart(report):
     rows = []
     has_valid_rate = False
 
     for run in report["runs"]:
         label = " ".join(run["label"].split())
-        values = run["values"]
-        accepted = whole_number_count(values.get("accepted_requests"))
-        unconfirmed = whole_number_count(values.get("no_result_within_15s"))
-
-        if (
-            accepted is None
-            or unconfirmed is None
-            or accepted <= 0
-            or not 0 <= unconfirmed <= accepted
-        ):
+        stats = result_confirmation_stats(run["values"])
+        if stats is None:
             rows.append(f"{label}  미확인")
             continue
 
         has_valid_rate = True
-        rate = unconfirmed / accepted
+        accepted, unconfirmed, rate = stats
         bar_width = 20
         filled = round(rate * bar_width)
         bar = "█" * filled + "░" * (bar_width - filled)
@@ -190,20 +309,50 @@ def render_test_conditions(report):
     )
 
 
+def render_limitations(report, facts):
+    conditions = report["test_conditions"]
+    labels = {
+        "실행 횟수": "반복 측정",
+        "목표 유입": "목표 유입량",
+        "부하 시간": "부하 시간",
+        "k6 동시 실행 사용자": "k6 동시 실행 설정",
+        "결과 조회": "결과 조회 조건",
+        "오토스케일링": "오토스케일링 설정",
+        "Redis": "Redis 설정",
+    }
+    lines = [
+        f"- **{label}** · {conditions[key]}"
+        for key, label in labels.items()
+        if conditions.get(key) not in (None, "")
+    ]
+    population = facts["result_latency_population"]
+    if population:
+        lines.append(f"- **접수→결과 지연 집계 대상** · {population}")
+    return "\n".join(lines)
+
+
 def render_presentation(report, analysis=None):
     sections = [f"# {report['source']}"]
-    conclusion, *supporting_sections = ANALYSIS_SECTIONS
-    if analysis is not None:
-        key, heading = conclusion
-        sections.extend((heading, analysis[key]))
+    facts = build_analysis_facts(report)
+    conclusion = render_measured_conclusion(facts)
+    if conclusion:
+        sections.extend(("## 핵심 결론", conclusion))
 
-    sections.extend(("## 실측 차트", render_metric_chart(report)))
+    sections.extend((
+        "## 수치 근거", render_measured_evidence(report, facts),
+        "## 실측 차트", render_metric_chart(report),
+    ))
     unconfirmed_rate_chart = render_unconfirmed_rate_chart(report)
     if unconfirmed_rate_chart is not None:
         sections.append(unconfirmed_rate_chart)
-    if analysis is not None:
-        for key, heading in supporting_sections:
-            sections.extend((heading, analysis[key]))
+    interpretation = render_interpretation(
+        report, facts, (analysis or {}).get("interpretation_topic")
+    )
+    if interpretation:
+        sections.extend(("## 해석", interpretation))
+    limitations = render_limitations(report, facts)
+    if limitations:
+        sections.extend(("## 실험의 한계", limitations))
 
     sections.extend((
         "## 실험 조건",
@@ -212,6 +361,24 @@ def render_presentation(report, analysis=None):
         render_comparison_table(report),
     ))
     return "\n\n".join(sections)
+
+
+def read_interpretation_topic(text):
+    blocks = re.findall(
+        r"^```(?:json)?[ \t]*\r?\n(.*?)^```[ \t]*\r?$",
+        text,
+        flags=re.IGNORECASE | re.MULTILINE | re.DOTALL,
+    )
+    candidate = blocks[0] if len(blocks) == 1 else text
+    try:
+        response = json.loads(candidate)
+    except json.JSONDecodeError:
+        return None
+
+    if not isinstance(response, dict):
+        return None
+    topic = response.get("interpretation_topic")
+    return topic.strip() if isinstance(topic, str) else None
 
 
 def generate_analysis(client, model_id, prompt, input_json):
@@ -227,20 +394,8 @@ def generate_analysis(client, model_id, prompt, input_json):
         raise RuntimeError(f"Bedrock 리포트 생성이 완료되지 않았습니다. 종료 사유는 {stop_reason}입니다.")
 
     content = response.get("output", {}).get("message", {}).get("content", [])
-    analysis = "\n".join(block["text"] for block in content if "text" in block).strip()
-    if not analysis:
-        raise RuntimeError("Bedrock 응답에 분석 본문이 없습니다.")
-    lines = analysis.splitlines()
-    if len(lines) >= 3 and lines[0].lower() in ("```json", "```") and lines[-1] == "```":
-        analysis = "\n".join(lines[1:-1])
-
-    try:
-        sections = json.loads(analysis)
-    except json.JSONDecodeError as error:
-        raise ValueError("Bedrock 분석 본문을 JSON으로 읽을 수 없습니다.") from error
-    if not isinstance(sections, dict):
-        raise ValueError("Bedrock 분석 본문은 JSON 객체여야 합니다.")
-    return {key: require_text(sections, key, "Bedrock 분석 본문").strip() for key, _ in ANALYSIS_SECTIONS}
+    analysis = "\n".join(block["text"] for block in content if "text" in block)
+    return {"interpretation_topic": read_interpretation_topic(analysis)}
 
 
 def save_generated_report(args, report, prompt, input_json):
@@ -285,7 +440,7 @@ def main():
     try:
         report = load_report(args.metrics)
         prompt = (REPORT_DIR / "prompt.md").read_text(encoding="utf-8").strip()
-        input_json = json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False)
+        input_json = json.dumps(build_model_input(report), ensure_ascii=False, indent=2, allow_nan=False)
         if args.generate:
             save_generated_report(args, report, prompt, input_json)
     except (OSError, ValueError, RuntimeError) as error:
