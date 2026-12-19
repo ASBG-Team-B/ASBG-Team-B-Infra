@@ -6,7 +6,7 @@ data "aws_caller_identity" "current" {}
 data "aws_elb_service_account" "this" {}
 
 locals {
-  create_log_bucket = var.alb_log_bucket_name == null
+  create_log_bucket = var.create_alb_log_bucket
   alb_log_bucket    = local.create_log_bucket ? aws_s3_bucket.alb_logs[0].id : var.alb_log_bucket_name
 }
 

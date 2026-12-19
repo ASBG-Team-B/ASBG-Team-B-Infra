@@ -137,7 +137,7 @@ resource "aws_wafv2_web_acl_association" "alb" {
 # WAF 로그: 로그 파트의 Firehose ARN을 받으면 그쪽으로, 없으면 CloudWatch Logs로
 # (대상 이름은 반드시 aws-waf-logs- 로 시작해야 함)
 resource "aws_cloudwatch_log_group" "waf" {
-  count             = var.waf_log_destination_arn == null ? 1 : 0
+  count             = var.create_waf_cw_log_group ? 1 : 0
   name              = "aws-waf-logs-${var.name}"
   retention_in_days = 7
   tags              = var.tags
@@ -146,6 +146,6 @@ resource "aws_cloudwatch_log_group" "waf" {
 resource "aws_wafv2_web_acl_logging_configuration" "this" {
   resource_arn = aws_wafv2_web_acl.this.arn
   log_destination_configs = [
-    var.waf_log_destination_arn != null ? var.waf_log_destination_arn : aws_cloudwatch_log_group.waf[0].arn
+      var.create_waf_cw_log_group ? aws_cloudwatch_log_group.waf[0].arn : var.waf_log_destination_arn
   ]
 }

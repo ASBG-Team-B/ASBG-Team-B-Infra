@@ -37,6 +37,8 @@ module "entry" {
   waf_exempt_k6   = var.waf_exempt_k6
 
   # 로그 파트 연동: 로그 레이크 버킷, WAF Firehose로 직접 연결
+  create_alb_log_bucket   = false
+  create_waf_cw_log_group = false
   alb_log_bucket_name     = module.logging.log_bucket_name
   waf_log_destination_arn = module.logging.waf_log_destination_arn
 }
