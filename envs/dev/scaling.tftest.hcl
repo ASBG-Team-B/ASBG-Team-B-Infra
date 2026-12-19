@@ -1,4 +1,11 @@
-mock_provider "aws" {}
+mock_provider "aws" {
+  # 로깅 모듈은 계획 단계에서 IAM 정책 문서를 JSON으로 파싱한다.
+  mock_data "aws_iam_policy_document" {
+    defaults = {
+      json = jsonencode({ Version = "2012-10-17", Statement = [] })
+    }
+  }
+}
 mock_provider "archive" {}
 variables {
   container_image = "example.invalid/test:v1"
