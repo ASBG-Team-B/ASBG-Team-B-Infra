@@ -104,3 +104,15 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+variable "create_alb_log_bucket" {
+  description = "ALB 로그 버킷 생성 여부. null이면 기존 동작(alb_log_bucket_name이 null일 때만 생성)으로 폴백. 로그 파트 연동 시 false"
+  type        = bool
+  default     = null
+}
+
+variable "create_waf_cw_log_group" {
+  description = "WAF CloudWatch 로그그룹 생성 여부. null이면 기존 동작(waf_log_destination_arn이 null일 때만 생성)으로 폴백. 로그 파트 연동 시 false"
+  type        = bool
+  default     = null
+}
