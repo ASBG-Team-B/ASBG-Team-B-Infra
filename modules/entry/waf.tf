@@ -9,6 +9,10 @@ locals {
     var.waf_exempt_k6 ? ["${aws_instance.k6.private_ip}/32"] : [],
     var.waf_extra_exempt_cidrs
   )
+
+  # 플래그가 null이면 기존 동작(ARN 미지정 시에만 CloudWatch 로그그룹 생성)으로 폴백.
+  # 플래그를 명시하면 그 값을 따르므로, dev는 false로 두어 plan 시점에 count가 확정된다.
+  create_waf_cw_log_group = var.create_waf_cw_log_group != null ? var.create_waf_cw_log_group : (var.waf_log_destination_arn == null)
 }
 
 resource "aws_wafv2_ip_set" "exempt" {
@@ -137,7 +141,7 @@ resource "aws_wafv2_web_acl_association" "alb" {
 # WAF 로그: 로그 파트의 Firehose ARN을 받으면 그쪽으로, 없으면 CloudWatch Logs로
 # (대상 이름은 반드시 aws-waf-logs- 로 시작해야 함)
 resource "aws_cloudwatch_log_group" "waf" {
-  count             = var.create_waf_cw_log_group ? 1 : 0
+  count             = local.create_waf_cw_log_group ? 1 : 0
   name              = "aws-waf-logs-${var.name}"
   retention_in_days = 7
   tags              = var.tags
@@ -146,6 +150,6 @@ resource "aws_cloudwatch_log_group" "waf" {
 resource "aws_wafv2_web_acl_logging_configuration" "this" {
   resource_arn = aws_wafv2_web_acl.this.arn
   log_destination_configs = [
-      var.create_waf_cw_log_group ? aws_cloudwatch_log_group.waf[0].arn : var.waf_log_destination_arn
+    local.create_waf_cw_log_group ? aws_cloudwatch_log_group.waf[0].arn : var.waf_log_destination_arn
   ]
 }

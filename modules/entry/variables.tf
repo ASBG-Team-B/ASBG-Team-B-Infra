@@ -106,13 +106,13 @@ variable "tags" {
 }
 
 variable "create_alb_log_bucket" {
-  description = "ALB 액세스 로그 버킷을 이 모듈에서 생성할지 여부. true=임시 버킷 생성, false=외부(alb_log_bucket_name) 사용. 로그 파트 연동 시 false"
+  description = "ALB 로그 버킷 생성 여부. null이면 기존 동작(alb_log_bucket_name이 null일 때만 생성)으로 폴백. 로그 파트 연동 시 false"
   type        = bool
-  default     = true
+  default     = null
 }
 
 variable "create_waf_cw_log_group" {
-  description = "WAF 로그를 CloudWatch Logs 그룹으로 보낼지 여부. true=이 모듈이 CW 로그그룹 생성, false=외부 Firehose(waf_log_destination_arn)로 전송. 로그 파트 연동 시 false"
+  description = "WAF CloudWatch 로그그룹 생성 여부. null이면 기존 동작(waf_log_destination_arn이 null일 때만 생성)으로 폴백. 로그 파트 연동 시 false"
   type        = bool
-  default     = true
+  default     = null
 }
