@@ -94,3 +94,17 @@ output "sqs_worker_policy_arn" {
   description = "IAM policy ARN for worker task SQS consume/DLQ access"
   value       = module.reservation.sqs_worker_policy_arn
 }
+
+output "scaling" {
+  description = "Application Auto Scaling 설정 요약. 비활성화 시 enabled=false이며 실시간 지표는 포함하지 않습니다."
+  value = {
+    enabled  = length(module.scaling) > 0
+    services = one(module.scaling[*].services)
+    schedule = one(module.scaling[*].schedule)
+  }
+
+  precondition {
+    condition     = var.scaling_capacity != null || (var.ticket_opening == null && var.api_requests_per_target_per_minute == null && var.worker_backlog_per_task == null)
+    error_message = "예약 또는 확장 목표값을 사용하려면 scaling_capacity도 설정하세요."
+  }
+}

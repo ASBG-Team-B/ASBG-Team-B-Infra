@@ -45,6 +45,22 @@ output "stock_container_environment" {
   value       = local.stock_container_env
 }
 
+# ---------- Application Auto Scaling ----------
+
+output "api_service_name" {
+  description = "ALB 요청 수에 따라 확장할 ECS API 서비스 이름"
+  value       = aws_ecs_service.api.name
+}
+
+output "worker_service_name" {
+  description = "예매 큐 적체량에 따라 확장할 ECS Worker 서비스 이름"
+  value       = aws_ecs_service.worker.name
+}
+
+output "sqs_queue_name" {
+  description = "Worker의 대기 메시지 수를 조회할 SQS 예매 큐 이름"
+  value       = aws_sqs_queue.reservation.name
+}
 # ---------- ECS 로그 그룹 (로그/분석 파트 CloudWatch 구독 대상) ----------
 output "api_log_group_name" {
   description = "ECS API 로그 그룹 이름 (로그 파트 구독 대상)"
