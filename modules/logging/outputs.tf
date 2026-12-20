@@ -31,3 +31,18 @@ output "glue_database_name" {
 output "athena_workgroup_name" {
   value = aws_athena_workgroup.this.name
 }
+
+output "app_metrics_firehose_arn" {
+  description = "앱 지표 Firehose ARN (루트 구독 destination_arn)"
+  value       = aws_kinesis_firehose_delivery_stream.app.arn
+}
+
+output "cwlogs_to_firehose_role_arn" {
+  description = "CloudWatch Logs → 앱 Firehose 구독 필터 role_arn"
+  value       = aws_iam_role.cwlogs_to_firehose.arn
+}
+
+output "metric_filter_pattern" {
+  description = "앱 지표 구독 필터 패턴 (루트 구독에서 재사용)"
+  value       = var.metric_filter_pattern
+}

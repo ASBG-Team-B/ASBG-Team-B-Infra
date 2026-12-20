@@ -44,3 +44,14 @@ output "stock_container_environment" {
   description = "Stock-related env vars for ECS container definitions (API and worker common)"
   value       = local.stock_container_env
 }
+
+# ---------- ECS 로그 그룹 (로그/분석 파트 CloudWatch 구독 대상) ----------
+output "api_log_group_name" {
+  description = "ECS API 로그 그룹 이름 (로그 파트 구독 대상)"
+  value       = aws_cloudwatch_log_group.api.name
+}
+
+output "worker_log_group_name" {
+  description = "ECS 워커 로그 그룹 이름 (로그 파트 구독 대상)"
+  value       = aws_cloudwatch_log_group.worker.name
+}
