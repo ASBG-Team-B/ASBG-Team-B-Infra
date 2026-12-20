@@ -61,3 +61,13 @@ output "sqs_queue_name" {
   description = "Worker의 대기 메시지 수를 조회할 SQS 예매 큐 이름"
   value       = aws_sqs_queue.reservation.name
 }
+# ---------- ECS 로그 그룹 (로그/분석 파트 CloudWatch 구독 대상) ----------
+output "api_log_group_name" {
+  description = "ECS API 로그 그룹 이름 (로그 파트 구독 대상)"
+  value       = aws_cloudwatch_log_group.api.name
+}
+
+output "worker_log_group_name" {
+  description = "ECS 워커 로그 그룹 이름 (로그 파트 구독 대상)"
+  value       = aws_cloudwatch_log_group.worker.name
+}
